@@ -97,6 +97,23 @@ def corpus_status() -> dict:
             'generation_available': bool(settings.openai_api_key), 'notice': NOTICE}
 
 
+def validate_act_title(text: str, spec: ActSpec) -> None:
+    """Accept an enactment year on a separate line after the document title.
+
+    Check standalone title headings, not arbitrary citations in another statute.
+    Search past long contents tables to the enactment page.
+    """
+    year = re.search(r',?\s+(\d{4})$', spec.title)
+    name = spec.title[:year.start()] if year else spec.title
+    words = r'\s+'.join(re.escape(word) for word in name.split())
+    heading = re.compile(r'^[ \t]*(?:THE\s+)?' + words +
+                         r'(?:[ \t,]+\d{4})?[ \t]*$', re.I | re.M)
+    for match in heading.finditer(text):
+        if not year or re.search(r'\b' + year[1] + r'\b', text[match.start():match.end() + 1500]):
+            return
+    raise ValueError(f'{spec.act}: PDF does not contain the expected English act title and enactment year')
+
+
 def parse_pdf(path: Path, spec: ActSpec) -> list[dict]:
     """Split actual section bodies (not the contents table), retaining PDF page anchors."""
     import fitz
@@ -104,9 +121,8 @@ def parse_pdf(path: Path, spec: ActSpec) -> list[dict]:
         pages = [page.get_text('text', sort=True) for page in pdf]
     # A provision heading ends in an em dash; table-of-contents lines do not.
     text = '\n'.join(pages)
-    compact = lambda value: re.sub(r'[^a-z0-9]', '', value.casefold())
-    if spec.act in {act.act for act in ACTS} and compact(spec.title) not in compact(text[:30000]):
-        raise ValueError(f'{spec.act}: PDF does not contain the expected English act title')
+    if spec.act in {act.act for act in ACTS}:
+        validate_act_title(text, spec)
     offsets, cursor = [], 0
     for page in pages:
         offsets.append(cursor)

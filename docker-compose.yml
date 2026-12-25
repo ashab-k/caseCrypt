@@ -12,6 +12,9 @@ services:
       JWT_ALGORITHM: HS256
       JWT_EXPIRE_HOURS: "24"
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Docker Desktop ARM CPU feature reporting can crash native OpenSSL imports.
+      # Use portable crypto code paths; this does not disable TLS or JWT verification.
+      OPENSSL_armcap: "0"
       # Allow browser calls from the published frontend
       CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     volumes:

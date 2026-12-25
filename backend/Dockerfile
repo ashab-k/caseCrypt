@@ -26,6 +26,13 @@ COPY . .
 # Persistent data lives here (bind-mounted in compose)
 RUN mkdir -p /app/data/uploads /app/data/cases /app/data/chroma_db /app/data/sample_corpus
 
+# Use portable OpenSSL code paths on ARM Docker VMs whose reported CPU features
+# can cause cryptography wheels to SIGILL. Keep the current cryptography release.
+ENV OPENSSL_armcap=0
+
+# Fail the image build on startup/import errors instead of deploying a restart loop.
+RUN python -c "import jwt; import main"
+
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

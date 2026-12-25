@@ -1,0 +1,153 @@
+1   Computer Organization and Architecture
+
+Q1. A processor uses fixed-length 16-bit instructions. Each instruction contains an opcode,
+one register operand, and one 8-bit immediate operand. The processor has 16 general-purpose
+registers. All remaining bits are used for the opcode. What is the maximum number of distinct
+opcodes?
+
+(A) 8
+(B) 16
+(C) 32
+(D) 64
+
+Q2. A processor uses fixed-length 16-bit instructions and has 8 general-purpose registers. An
+instruction contains a 4-bit opcode, two register operands, and one unsigned immediate operand.
+What is the largest value the immediate operand can represent?
+
+(A) 15
+(B) 31
+(C) 63
+(D) 127
+
+Q3. A primary cache has a hit rate of 0.9. Every access requires one clock cycle to check
+the cache. On a miss, fetching the data requires two additional clock cycles, including all
+remaining delays. What is the average memory access time?
+
+(A) 1.1 clock cycles
+(B) 1.2 clock cycles
+(C) 1.8 clock cycles
+(D) 2.0 clock cycles
+
+Q4. A processor has two levels of cache. The L1 cache has a hit rate of 0.8. Of the accesses
+that miss in L1, 0.5 hit in L2. What fraction of all accesses find their data in either L1 or L2,
+without accessing main memory?
+
+(A) 0.40
+(B) 0.80
+(C) 0.90
+(D) 1.00
+Q5. A processor executes the instruction in a branch’s single delay slot whether the branch is
+taken or not. Consider the following code, where the destination register is written first:
+
+I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: XOR R6, R7, R8
+I4: BEQ R4, R0, TARGET
+    NOP                             ; branch delay slot
+
+Which instruction can be moved into the delay slot, replacing the NOP, without changing the
+program’s behavior? Assume moving means removing the instruction from its original position.
+Instructions do not raise exceptions, and the register names shown are distinct except where
+explicitly repeated.
+
+(A) I1 only
+(B) I2 only
+(C) I3 only
+(D) Either I2 or I3
+
+Q6. Consider the following instructions. The destination register is written first.
+
+I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: AND R6, R1, R7
+I4: OR R8, R4, R6
+
+How many direct read-after-write (RAW) dependencies exist? Count one dependency for each
+producer–consumer register relationship, including dependencies between nonadjacent instruc-
+tions.
+
+(A) 2
+(B) 3
+(C) 4
+(D) 5
+
+Q7. A load instruction calculates its effective memory address by adding a signed constant
+encoded in the instruction to the contents of a base register. Which addressing mode does it
+use?
+
+(A) Immediate addressing
+(B) Register-direct addressing
+(C) Base-plus-displacement addressing
+(D) Memory-indirect addressing
+Q8. A processor executes:
+
+LOAD R1, [500]
+
+For this instruction, [500] specifies memory-indirect addressing: memory location 500
+contains the address of the operand. Given:
+
+Memory[500] = 800
+Memory[800] = 25
+
+What value is loaded into R1?
+
+(A) 25
+(B) 500
+(C) 800
+(D) 825
+
+
+Answers and Explanations
+
+Q1. Answer: B
+Selecting one of 16 registers requires log2 16 = 4 bits. The opcode therefore gets 16 − 4 − 8 = 4
+bits, allowing 24 = 16 distinct opcodes.
+
+Q2. Answer: C
+Each register field requires log2 8 = 3 bits. The immediate field gets 16 − 4 − 3 − 3 = 6 bits. Its
+largest unsigned value is 26 − 1 = 63 .
+
+Q3. Answer: B
+The miss rate is 1 − 0.9 = 0.1. Every access incurs the one-cycle cache lookup, and only misses
+incur the additional two-cycle penalty:
+
+                    Average access time = 1 + (0.1 × 2) = 1.2 clock cycles .
+
+
+Q4. Answer: C
+L1 serves 0.8 of all accesses. The fraction that misses in L1 is 0.2, and half of those accesses hit
+in L2. Thus,
+                            Overall hit rate = 0.8 + (0.2 × 0.5) = 0.9 .
+The L2 hit rate is conditional on an L1 miss, so the two hit rates cannot simply be added.
+Q5. Answer: C
+I3 reads R7 and R8 and writes R6. It does not affect I1, I2, or the branch condition. Moving it
+into the delay slot preserves its execution on both branch outcomes.
+I1 cannot be moved because I2 needs its result in R1. I2 cannot be moved because the branch
+needs its result in R4 before the delay-slot instruction executes. Therefore, only I3 can be moved
+safely.
+
+Q6. Answer: C
+The four direct RAW dependencies are:
+
+ • I1 → I2 on R1.
+ • I1 → I3 on R1.
+ • I2 → I4 on R4.
+ • I3 → I4 on R6.
+
+Hence, the answer is 4. These dependencies do not necessarily cause stalls if the processor
+provides suitable forwarding.
+
+Q7. Answer: C
+Base-plus-displacement addressing calculates
+
+                Effective address = contents of base register + constant offset.
+
+The constant helps locate the operand in memory; it is not itself the operand, as it would be
+in immediate addressing.
+
+Q8. Answer: A
+Memory-indirect addressing first reads the operand’s address from memory location 500. This
+gives address 800. It then reads the operand from location 800:
+
+                     R1 ← Memory[Memory[500]] = Memory[800] = 25 .
+

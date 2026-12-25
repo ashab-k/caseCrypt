@@ -126,6 +126,20 @@ class CorpusParsingTests(unittest.TestCase):
             self.assertEqual([s['page'] for s in result],[2,2])
             self.assertIn('test fixture',result[0]['text'])
 
+    def test_title_year_can_follow_long_contents_on_an_enactment_page(self):
+        spec=corpus.ACTS[0]
+        text='THE INDIAN PENAL CODE\nCONTENTS\n' + ('Contents entry.\n'*3000)
+        text+='THE INDIAN PENAL CODE\nACT NO. 45 OF 1860\n[6th October, 1860.]'
+        corpus.validate_act_title(text,spec)
+
+    def test_inline_title_and_year_remain_valid(self):
+        corpus.validate_act_title('THE INDIAN EVIDENCE ACT, 1872\nACT NO. 1 OF 1872',corpus.ACTS[3])
+
+    def test_another_act_citing_ipc_is_not_an_ipc_document(self):
+        text='THE CODE OF CRIMINAL PROCEDURE, 1973\nThis refers to the Indian Penal Code, 1860.'
+        with self.assertRaises(ValueError):corpus.validate_act_title(text,corpus.ACTS[0])
+        with self.assertRaises(ValueError):corpus.validate_act_title('THE INDIAN PENAL CODE\nACT OF 1900',corpus.ACTS[0])
+
     def test_wrong_or_empty_pdf_is_not_indexed(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'empty.pdf';pdf=fitz.open();pdf.new_page();pdf.save(path);pdf.close()

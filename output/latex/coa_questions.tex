@@ -1,0 +1,153 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,enumitem,xcolor}
+\definecolor{questionblue}{RGB}{31,58,95}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt}
+\pagestyle{empty}
+\newcommand{\q}[1]{\textcolor{questionblue}{\textbf{Q#1.}}}
+\newenvironment{choices}{\begin{enumerate}[label=(\Alph*),leftmargin=2.2em,itemsep=2pt,topsep=3pt]}{\end{enumerate}}
+\newcommand{\answer}[2]{\medskip\q{#1} \textbf{Answer: #2}\par}
+\begin{document}
+\section{Computer Organization and Architecture}
+
+\q{1} A processor uses fixed-length 16-bit instructions. Each instruction contains an opcode, one register operand, and one 8-bit immediate operand. The processor has 16 general-purpose registers. All remaining bits are used for the opcode. What is the maximum number of distinct opcodes?
+\begin{choices}
+\item 8
+\item 16
+\item 32
+\item 64
+\end{choices}
+
+\q{2} A processor uses fixed-length 16-bit instructions and has 8 general-purpose registers. An instruction contains a 4-bit opcode, two register operands, and one unsigned immediate operand. What is the largest value the immediate operand can represent?
+\begin{choices}
+\item 15
+\item 31
+\item 63
+\item 127
+\end{choices}
+
+\q{3} A primary cache has a hit rate of 0.9. Every access requires one clock cycle to check the cache. On a miss, fetching the data requires \textbf{two additional clock cycles}, including all remaining delays. What is the average memory access time?
+\begin{choices}
+\item 1.1 clock cycles
+\item 1.2 clock cycles
+\item 1.8 clock cycles
+\item 2.0 clock cycles
+\end{choices}
+
+\q{4} A processor has two levels of cache. The L1 cache has a hit rate of 0.8. Of the accesses that miss in L1, 0.5 hit in L2. What fraction of all accesses find their data in either L1 or L2, without accessing main memory?
+\begin{choices}
+\item 0.40
+\item 0.80
+\item 0.90
+\item 1.00
+\end{choices}
+
+\newpage
+\q{5} A processor executes the instruction in a branch's single delay slot whether the branch is taken or not. Consider the following code, where the destination register is written first:
+\begin{verbatim}
+I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: XOR R6, R7, R8
+I4: BEQ R4, R0, TARGET
+    NOP                       ; branch delay slot
+\end{verbatim}
+Which instruction can be moved into the delay slot, replacing the \texttt{NOP}, without changing the program's behavior? Assume moving means removing the instruction from its original position. Instructions do not raise exceptions, and the register names shown are distinct except where explicitly repeated.
+\begin{choices}
+\item I1 only
+\item I2 only
+\item I3 only
+\item Either I2 or I3
+\end{choices}
+
+\q{6} Consider the following instructions. The destination register is written first.
+\begin{verbatim}
+I1: ADD R1, R2, R3
+I2: SUB R4, R1, R5
+I3: AND R6, R1, R7
+I4: OR  R8, R4, R6
+\end{verbatim}
+How many direct read-after-write (RAW) dependencies exist? Count one dependency for each producer--consumer register relationship, including dependencies between nonadjacent instructions.
+\begin{choices}
+\item 2
+\item 3
+\item 4
+\item 5
+\end{choices}
+
+\q{7} A load instruction calculates its effective memory address by adding a signed constant encoded in the instruction to the contents of a base register. Which addressing mode does it use?
+\begin{choices}
+\item Immediate addressing
+\item Register-direct addressing
+\item Base-plus-displacement addressing
+\item Memory-indirect addressing
+\end{choices}
+
+\newpage
+\q{8} A processor executes:
+\begin{verbatim}
+LOAD R1, [500]
+\end{verbatim}
+For this instruction, \texttt{[500]} specifies \textbf{memory-indirect addressing}: memory location 500 contains the address of the operand. Given:
+\begin{verbatim}
+Memory[500] = 800
+Memory[800] = 25
+\end{verbatim}
+What value is loaded into \texttt{R1}?
+\begin{choices}
+\item 25
+\item 500
+\item 800
+\item 825
+\end{choices}
+
+\section*{Answers and Explanations}
+\answer{1}{B}
+Selecting one of 16 registers requires $\log_2 16=4$ bits. The opcode therefore gets $16-4-8=4$ bits, allowing $2^4=\boxed{16}$ distinct opcodes.
+
+\answer{2}{C}
+Each register field requires $\log_2 8=3$ bits. The immediate field gets $16-4-3-3=6$ bits. Its largest unsigned value is $2^6-1=\boxed{63}$.
+
+\answer{3}{B}
+The miss rate is $1-0.9=0.1$. Every access incurs the one-cycle cache lookup, and only misses incur the additional two-cycle penalty:
+\[
+\text{Average access time}=1+(0.1\times2)=\boxed{1.2\text{ clock cycles}}.
+\]
+
+\answer{4}{C}
+L1 serves 0.8 of all accesses. The fraction that misses in L1 is 0.2, and half of those accesses hit in L2. Thus,
+\[
+\text{Overall hit rate}=0.8+(0.2\times0.5)=\boxed{0.9}.
+\]
+The L2 hit rate is conditional on an L1 miss, so the two hit rates cannot simply be added.
+
+\newpage
+\answer{5}{C}
+I3 reads \texttt{R7} and \texttt{R8} and writes \texttt{R6}. It does not affect I1, I2, or the branch condition. Moving it into the delay slot preserves its execution on both branch outcomes.
+
+I1 cannot be moved because I2 needs its result in \texttt{R1}. I2 cannot be moved because the branch needs its result in \texttt{R4} before the delay-slot instruction executes. Therefore, only I3 can be moved safely.
+
+\answer{6}{C}
+The four direct RAW dependencies are:
+\begin{itemize}[leftmargin=2em,itemsep=3pt]
+\item I1 $\rightarrow$ I2 on \texttt{R1}.
+\item I1 $\rightarrow$ I3 on \texttt{R1}.
+\item I2 $\rightarrow$ I4 on \texttt{R4}.
+\item I3 $\rightarrow$ I4 on \texttt{R6}.
+\end{itemize}
+Hence, the answer is \textbf{4}. These dependencies do not necessarily cause stalls if the processor provides suitable forwarding.
+
+\answer{7}{C}
+Base-plus-displacement addressing calculates
+\[
+\text{Effective address}=\text{contents of base register}+\text{constant offset}.
+\]
+The constant helps locate the operand in memory; it is not itself the operand, as it would be in immediate addressing.
+
+\answer{8}{A}
+Memory-indirect addressing first reads the operand's address from memory location 500. This gives address 800. It then reads the operand from location 800:
+\[
+R1\leftarrow\operatorname{Memory}[\operatorname{Memory}[500]]
+=\operatorname{Memory}[800]=\boxed{25}.
+\]
+\end{document}
