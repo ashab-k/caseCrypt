@@ -8,12 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
 from database import close_db, connect_db
-from routers import auth, case_qa, cases, contradictions, extract, rag, similarity, upload
+from routers import auth, blockchain, case_qa, cases, contradictions, extract, rag, similarity, upload
+from services.blockchain_service import init_ledger
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await connect_db()
+    init_ledger()
     yield
     await close_db()
 
@@ -45,6 +47,8 @@ app.include_router(extract.router, prefix="/api/cases", tags=["Extract"])
 app.include_router(contradictions.router, prefix="/api/cases", tags=["Contradictions"])
 app.include_router(similarity.router, prefix="/api/cases", tags=["Similarity"])
 app.include_router(case_qa.router, prefix="/api/cases", tags=["Case Q&A"])
+# Phase 5 — append-only custody ledger
+app.include_router(blockchain.router, prefix="/api", tags=["Evidence Integrity"])
 
 
 @app.get("/api/health", tags=["Health"])

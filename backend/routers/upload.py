@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from database import get_db
 from middleware.auth import get_current_user
 from models.case import DocumentOut
 from models.orm import Case, Document, User
+from services.blockchain_service import log_custody_event
 
 router = APIRouter()
 
@@ -55,6 +56,7 @@ async def _get_owned_case(
 )
 async def upload_documents(
     case_id: str,
+    request: Request,
     files: list[UploadFile] = File(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -66,6 +68,12 @@ async def upload_documents(
 
     saved_documents: list[Document] = []
     now = datetime.utcnow()
+    forwarded = request.headers.get("x-forwarded-for")
+    client_ip = (
+        forwarded.split(",")[0].strip()
+        if forwarded
+        else (request.client.host if request.client else None)
+    )
 
     for upload in files:
         original_filename = upload.filename or "unnamed_file"
@@ -93,6 +101,7 @@ async def upload_documents(
                 f.write(chunk)
                 bytes_written += len(chunk)
 
+        digest = hasher.hexdigest()
         doc = Document(
             case_id=case_id,
             owner_id=current_user.id,
@@ -100,7 +109,7 @@ async def upload_documents(
             original_name=original_filename,
             file_type=file_ext.lstrip("."),
             file_size=bytes_written,
-            sha256=hasher.hexdigest(),
+            sha256=digest,
             uploaded_at=now,
             extracted=False,
         )
@@ -112,6 +121,19 @@ async def upload_documents(
     await db.flush()
     for doc in saved_documents:
         await db.refresh(doc)
+        log_custody_event(
+            doc_id=doc.id,
+            case_id=case_id,
+            file_hash=doc.sha256,
+            action="UPLOAD",
+            performed_by=current_user.email,
+            client_ip=client_ip,
+            details={
+                "original_name": doc.original_name,
+                "file_type": doc.file_type,
+                "file_size": doc.file_size,
+            },
+        )
 
     return [_serialize_document(d) for d in saved_documents]
 
@@ -171,6 +193,7 @@ async def delete_document(
 async def download_document(
     case_id: str,
     doc_id: str,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -193,6 +216,22 @@ async def download_document(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Physical file missing on server",
         )
+
+    forwarded = request.headers.get("x-forwarded-for")
+    client_ip = (
+        forwarded.split(",")[0].strip()
+        if forwarded
+        else (request.client.host if request.client else None)
+    )
+    log_custody_event(
+        doc_id=doc.id,
+        case_id=case_id,
+        file_hash=doc.sha256,
+        action="ACCESS",
+        performed_by=current_user.email,
+        client_ip=client_ip,
+        details={"via": "download"},
+    )
 
     media_type = "application/pdf" if doc.file_type == "pdf" else "application/octet-stream"
     return FileResponse(
