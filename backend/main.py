@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
 from database import close_db, connect_db
-from routers import auth, cases, extract, upload, rag
+from routers import auth, case_qa, cases, contradictions, extract, rag, similarity, upload
 
 
 @asynccontextmanager
@@ -41,6 +41,10 @@ app.include_router(upload.router, prefix="/api/cases", tags=["Upload"])
 app.include_router(rag.router, prefix="/api", tags=["Research"])
 # Phase 2 routers
 app.include_router(extract.router, prefix="/api/cases", tags=["Extract"])
+# Phase 4 — contradictions, similarity, case Q&A
+app.include_router(contradictions.router, prefix="/api/cases", tags=["Contradictions"])
+app.include_router(similarity.router, prefix="/api/cases", tags=["Similarity"])
+app.include_router(case_qa.router, prefix="/api/cases", tags=["Case Q&A"])
 
 
 @app.get("/api/health", tags=["Health"])

@@ -1,6 +1,6 @@
 # Phase 1 — Foundation & Auth
 
-> **Status**: 🔨 In Progress
+> **Status**: ✅ Complete
 > **Goal**: Working full-stack skeleton — register, login, create cases, upload files.
 > **Depends on**: Nothing (this is the base layer)
 > **Unlocks**: All other phases (phases 2–5 plug into this skeleton)

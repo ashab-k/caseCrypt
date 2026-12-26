@@ -177,3 +177,77 @@ export interface CorpusStatus {
   generation_available: boolean;
   notice: string;
 }
+
+export type ContradictionType = "temporal" | "factual" | "numerical" | "testimonial";
+export type ContradictionStatus = "pending" | "reviewed" | "dismissed";
+export type ConfidenceLevel = "high" | "medium" | "low";
+
+export interface StatementRef {
+  document_id: string;
+  document_name: string;
+  page?: number | null;
+  text: string;
+}
+
+export interface Contradiction {
+  id: string;
+  case_id: string;
+  type: ContradictionType;
+  confidence: ConfidenceLevel;
+  nli_score: number;
+  statement_a: StatementRef;
+  statement_b: StatementRef;
+  explanation: string;
+  status: ContradictionStatus;
+  lawyer_notes?: string | null;
+  detection_method: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DetectContradictionsResponse {
+  case_id: string;
+  status: string;
+  contradictions_found: number;
+  pairs_evaluated: number;
+  scan_duration_ms: number;
+  detection_method: string;
+  notice: string;
+}
+
+export interface SimilarityMatch {
+  benchmark_case_id: string;
+  case_title: string;
+  combined_score: number;
+  lexical_score: number;
+  semantic_score: number;
+  shared_sections: string[];
+  summary_overlap: string;
+  source: string;
+}
+
+export interface SimilarityResult {
+  case_id: string;
+  matches: SimilarityMatch[];
+  computed_at?: string | null;
+  notice: string;
+  status?: string;
+  candidates_scored?: number;
+}
+
+export interface CaseChatCitation {
+  document_id: string;
+  document_name: string;
+  page?: number | null;
+  quote: string;
+  score: number;
+}
+
+export interface CaseChatResponse {
+  case_id: string;
+  question: string;
+  answer: string;
+  citations: CaseChatCitation[];
+  generation_mode: "openai" | "extractive" | "unavailable";
+  notice: string;
+}

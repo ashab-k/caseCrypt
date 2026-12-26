@@ -1,6 +1,6 @@
 # CaseCrypt — Global Project Context
 
-> **Last updated**: 29 October 2026 — Phases 1–2 complete; Phase 3 implemented (live OpenAI synthesis verification pending).
+> **Last updated**: 26 December 2026 — Phases 1–4 complete; Phase 5 (blockchain evidence integrity) pending.
 > Read this file before touching any part of the codebase.
 
 ---
@@ -103,7 +103,7 @@ caseCrypt/
 | **1** | Foundation & Auth | ✅ Complete |
 | **2** | Document Intelligence (OCR + NLP + Timeline) | ✅ Complete |
 | **3** | Legal RAG Research Engine | ✅ Implemented; offline corpus verified |
-| **4** | Contradiction Detection | ⏳ Pending |
+| **4** | Contradiction Detection & Case Similarity | ✅ Complete |
 | **5** | Blockchain Evidence Integrity | ⏳ Pending |
 
 ---

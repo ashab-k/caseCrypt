@@ -89,3 +89,32 @@ class Extraction(Base):
     extraction_method: Mapped[str] = mapped_column(String(32), default="heuristic", nullable=False)
 
     document: Mapped["Document"] = relationship(back_populates="extraction")
+
+
+class Contradiction(Base):
+    __tablename__ = "contradictions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id"), index=True, nullable=False)
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True, nullable=False)
+    contradiction_type: Mapped[str] = mapped_column(String(32), default="factual", nullable=False)
+    confidence: Mapped[str] = mapped_column(String(16), default="medium", nullable=False)
+    nli_score: Mapped[str] = mapped_column(String(16), default="0", nullable=False)
+    statement_a_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    statement_b_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    lawyer_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    detection_method: Mapped[str] = mapped_column(String(32), default="heuristic", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class CaseSimilarityResult(Base):
+    __tablename__ = "case_similarities"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    case_id: Mapped[str] = mapped_column(String(36), ForeignKey("cases.id"), unique=True, index=True, nullable=False)
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index=True, nullable=False)
+    matches_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    computed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)

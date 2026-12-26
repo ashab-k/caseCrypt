@@ -1,6 +1,10 @@
 import type {
   Case,
+  CaseChatResponse,
+  Contradiction,
+  ContradictionStatus,
   CorpusStatus,
+  DetectContradictionsResponse,
   ResearchAct,
   ResearchAnswer,
   CaseCreatePayload,
@@ -9,6 +13,7 @@ import type {
   CaseUpdatePayload,
   ExtractResponse,
   KnowledgeGraph,
+  SimilarityResult,
   Timeline,
   TokenResponse,
   User,
@@ -176,4 +181,40 @@ export const api = {
 
   getKnowledgeGraph: (caseId: string) =>
     request<KnowledgeGraph>(`/api/cases/${caseId}/knowledge-graph`),
+
+  detectContradictions: (caseId: string) =>
+    request<DetectContradictionsResponse>(
+      `/api/cases/${caseId}/contradictions/detect`,
+      { method: "POST" },
+    ),
+
+  listContradictions: (caseId: string, status?: ContradictionStatus) =>
+    request<Contradiction[]>(
+      `/api/cases/${caseId}/contradictions${status ? `?status=${status}` : ""}`,
+    ),
+
+  updateContradiction: (
+    caseId: string,
+    flagId: string,
+    status: ContradictionStatus,
+    lawyer_notes?: string,
+  ) =>
+    request<Contradiction>(`/api/cases/${caseId}/contradictions/${flagId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, lawyer_notes }),
+    }),
+
+  computeSimilarity: (caseId: string) =>
+    request<SimilarityResult>(`/api/cases/${caseId}/similarity`, {
+      method: "POST",
+    }),
+
+  getSimilarity: (caseId: string) =>
+    request<SimilarityResult>(`/api/cases/${caseId}/similarity`),
+
+  caseChat: (caseId: string, question: string) =>
+    request<CaseChatResponse>(`/api/cases/${caseId}/chat`, {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
 };

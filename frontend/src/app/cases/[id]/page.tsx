@@ -5,7 +5,10 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Nav } from "@/components/Nav";
 import { AuthGuard } from "@/components/AuthGuard";
+import { CaseChatDrawer } from "@/components/chat/CaseChatDrawer";
+import { ContradictionPanel } from "@/components/contradiction/ContradictionPanel";
 import { EntitiesPanel } from "@/components/extraction/EntitiesPanel";
+import { CaseSimilarityView } from "@/components/similarity/CaseSimilarityView";
 import { KnowledgeGraph } from "@/components/timeline/KnowledgeGraph";
 import { TimelineView } from "@/components/timeline/TimelineView";
 import { ApiError, api } from "@/lib/api";
@@ -14,22 +17,12 @@ import type {
   Case,
   CaseDocument,
   CaseEntities,
+  Contradiction,
+  ContradictionStatus,
   KnowledgeGraph as KnowledgeGraphData,
+  SimilarityResult,
   Timeline,
 } from "@/types";
-
-const LATER_MODULES = [
-  {
-    title: "Contradiction detection",
-    blurb: "Cross-document inconsistency flags for lawyer review.",
-    phase: "Phase 4",
-  },
-  {
-    title: "Evidence integrity",
-    blurb: "SHA-256 chain-of-custody and tamper verification.",
-    phase: "Phase 5",
-  },
-];
 
 export default function CaseDetailPage() {
   return (
@@ -47,19 +40,30 @@ function CaseDetailInner() {
   const [entities, setEntities] = useState<CaseEntities | null>(null);
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [graph, setGraph] = useState<KnowledgeGraphData | null>(null);
+  const [flags, setFlags] = useState<Contradiction[]>([]);
+  const [similarity, setSimilarity] = useState<SimilarityResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractNote, setExtractNote] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [computingSimilarity, setComputingSimilarity] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const loadIntelligence = useCallback(async (id: string) => {
-    const [ents, tl, kg] = await Promise.all([
+    const [ents, tl, kg, contradictions, sim] = await Promise.all([
       api.getEntities(id),
       api.getTimeline(id),
       api.getKnowledgeGraph(id),
+      api.listContradictions(id),
+      api.getSimilarity(id),
     ]);
     setEntities(ents);
     setTimeline(tl);
     setGraph(kg);
+    setFlags(contradictions);
+    setSimilarity(sim);
   }, []);
 
   useEffect(() => {
@@ -92,6 +96,46 @@ function CaseDetailInner() {
       setError(err instanceof ApiError ? err.message : "Extraction failed");
     } finally {
       setExtracting(false);
+    }
+  }
+
+  async function runContradictionScan() {
+    if (!caseId) return;
+    setScanning(true);
+    setError(null);
+    try {
+      const result = await api.detectContradictions(caseId);
+      setScanNotice(
+        `Found ${result.contradictions_found} flag(s) from ${result.pairs_evaluated} candidate pairs in ${result.scan_duration_ms} ms. ${result.notice}`,
+      );
+      setFlags(await api.listContradictions(caseId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Contradiction scan failed");
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  async function updateContradiction(
+    flagId: string,
+    status: ContradictionStatus,
+    notes?: string,
+  ) {
+    if (!caseId) return;
+    const updated = await api.updateContradiction(caseId, flagId, status, notes);
+    setFlags((previous) => previous.map((flag) => (flag.id === updated.id ? updated : flag)));
+  }
+
+  async function runSimilarity() {
+    if (!caseId) return;
+    setComputingSimilarity(true);
+    setError(null);
+    try {
+      setSimilarity(await api.computeSimilarity(caseId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Similarity computation failed");
+    } finally {
+      setComputingSimilarity(false);
     }
   }
 
@@ -135,6 +179,13 @@ function CaseDetailInner() {
                 <Link href="/research" className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-accent">
                   Legal research
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-accent"
+                >
+                  Case Q&amp;A
+                </button>
                 <Link
                   href={`/cases/${caseId}/upload`}
                   className="rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-accent"
@@ -216,26 +267,59 @@ function CaseDetailInner() {
               </div>
             </section>
 
+            <section className="mt-10 space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-ink">Analysis</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Contradiction flags, similar matters, and case-grounded questions.
+                </p>
+              </div>
+              <ContradictionPanel
+                flags={flags}
+                scanning={scanning}
+                notice={scanNotice}
+                onScan={runContradictionScan}
+                onUpdate={updateContradiction}
+              />
+              <CaseSimilarityView
+                result={similarity}
+                computing={computingSimilarity}
+                onCompute={runSimilarity}
+              />
+            </section>
+
             <section className="mt-10">
               <h2 className="text-lg font-semibold text-ink">Upcoming modules</h2>
-              <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-                {LATER_MODULES.map((m) => (
-                  <li
-                    key={m.title}
-                    className="border border-dashed border-line bg-white/70 p-5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold text-ink">{m.title}</h3>
-                      <span className="text-xs text-muted">{m.phase}</span>
-                    </div>
-                    <p className="mt-2 text-sm text-slate">{m.blurb}</p>
-                  </li>
-                ))}
+              <ul className="mt-6 grid gap-4 sm:grid-cols-1">
+                <li className="border border-dashed border-line bg-white/70 p-5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold text-ink">Evidence integrity</h3>
+                    <span className="text-xs text-muted">Phase 5</span>
+                  </div>
+                  <p className="mt-2 text-sm text-slate">
+                    SHA-256 chain-of-custody and tamper verification.
+                  </p>
+                </li>
               </ul>
             </section>
           </>
         )}
       </main>
+
+      <CaseChatDrawer
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        asking={asking}
+        onAsk={async (question) => {
+          if (!caseId) throw new Error("Missing case");
+          setAsking(true);
+          try {
+            return await api.caseChat(caseId, question);
+          } finally {
+            setAsking(false);
+          }
+        }}
+      />
     </>
   );
 }
