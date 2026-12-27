@@ -46,3 +46,14 @@ class DetectResponse(BaseModel):
 class ContradictionUpdate(BaseModel):
     status: ContradictionStatus
     lawyer_notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ContradictionJobOut(BaseModel):
+    job_id: str
+    case_id: str
+    status: Literal["queued", "running", "completed", "failed"]
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    result: Optional[DetectResponse] = None
+    error: Optional[str] = None

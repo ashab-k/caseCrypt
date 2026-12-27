@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,12 +17,14 @@ from models.blockchain import (
     CaseIntegritySummaryOut,
     CertificateOut,
     ChainStatusOut,
+    CustodyEventOut,
     DocumentIntegrityOut,
+    TransferRequest,
     VerifyResultOut,
 )
 from models.orm import Case, Document, User
 from services import blockchain_service as ledger
-from services.certificate_service import build_section_65b_certificate
+from services.certificate_service import build_section_65b_certificate, render_section_65b_pdf
 
 router = APIRouter()
 
@@ -154,10 +158,43 @@ async def case_integrity_summary(
     )
 
 
+@router.post("/evidence/{doc_id}/transfer", response_model=CustodyEventOut, status_code=status.HTTP_201_CREATED)
+async def transfer_evidence(
+    doc_id: str,
+    payload: TransferRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc, _case = await _owned_document(db, doc_id, current_user.id)
+    file_path = settings.upload_dir / doc.filename
+    current_hash = ""
+    if file_path.exists():
+        current_hash = await asyncio.to_thread(ledger.sha256_file, file_path)
+
+    event = await asyncio.to_thread(
+        ledger.log_custody_event,
+        doc_id=doc.id,
+        case_id=doc.case_id,
+        file_hash=current_hash or doc.sha256,
+        action="TRANSFER",
+        performed_by=current_user.email,
+        client_ip=_client_ip(request),
+        details={
+            "recipient": payload.recipient.strip(),
+            "reason": payload.reason.strip(),
+            "notes": (payload.notes or "").strip() or None,
+            "filename": doc.original_name,
+        },
+    )
+    return CustodyEventOut(**event)
+
+
 @router.get("/evidence/{doc_id}/certificate", response_model=CertificateOut)
 async def evidence_certificate(
     doc_id: str,
     request: Request,
+    format: Literal["json", "pdf"] = Query("json"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -176,7 +213,7 @@ async def evidence_certificate(
         action="EXPORT",
         performed_by=current_user.email,
         client_ip=_client_ip(request),
-        details={"export_type": "section_65b_certificate"},
+        details={"export_type": f"section_65b_certificate_{format}"},
     )
 
     cert = await asyncio.to_thread(
@@ -193,4 +230,12 @@ async def evidence_certificate(
         },
         performed_by=current_user.email,
     )
+    if format == "pdf":
+        pdf_bytes = await asyncio.to_thread(render_section_65b_pdf, cert)
+        filename = f"casecrypt-65b-{cert['certificate_id'][:8]}.pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
     return CertificateOut(**cert)

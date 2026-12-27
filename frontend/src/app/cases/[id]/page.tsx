@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Nav } from "@/components/Nav";
 import { AuthGuard } from "@/components/AuthGuard";
+import { EvidenceIntegrityPanel } from "@/components/blockchain/EvidenceIntegrityPanel";
 import { CaseChatDrawer } from "@/components/chat/CaseChatDrawer";
 import { ContradictionPanel } from "@/components/contradiction/ContradictionPanel";
 import { EntitiesPanel } from "@/components/extraction/EntitiesPanel";
@@ -17,11 +18,14 @@ import type {
   Case,
   CaseDocument,
   CaseEntities,
+  CaseIntegritySummary,
+  ChainStatus,
   Contradiction,
   ContradictionStatus,
   KnowledgeGraph as KnowledgeGraphData,
   SimilarityResult,
   Timeline,
+  TransferPayload,
 } from "@/types";
 
 export default function CaseDetailPage() {
@@ -42,6 +46,8 @@ function CaseDetailInner() {
   const [graph, setGraph] = useState<KnowledgeGraphData | null>(null);
   const [flags, setFlags] = useState<Contradiction[]>([]);
   const [similarity, setSimilarity] = useState<SimilarityResult | null>(null);
+  const [integritySummary, setIntegritySummary] = useState<CaseIntegritySummary | null>(null);
+  const [chainStatus, setChainStatus] = useState<ChainStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractNote, setExtractNote] = useState<string | null>(null);
@@ -50,6 +56,15 @@ function CaseDetailInner() {
   const [computingSimilarity, setComputingSimilarity] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+
+  const loadIntegrity = useCallback(async (id: string) => {
+    const [summary, chain] = await Promise.all([
+      api.getCaseIntegritySummary(id),
+      api.getChainStatus(),
+    ]);
+    setIntegritySummary(summary);
+    setChainStatus(chain);
+  }, []);
 
   const loadIntelligence = useCallback(async (id: string) => {
     const [ents, tl, kg, contradictions, sim] = await Promise.all([
@@ -64,7 +79,8 @@ function CaseDetailInner() {
     setGraph(kg);
     setFlags(contradictions);
     setSimilarity(sim);
-  }, []);
+    await loadIntegrity(id);
+  }, [loadIntegrity]);
 
   useEffect(() => {
     if (!caseId) return;
@@ -103,14 +119,25 @@ function CaseDetailInner() {
     if (!caseId) return;
     setScanning(true);
     setError(null);
+    setScanNotice("Queued contradiction scan…");
     try {
-      const result = await api.detectContradictions(caseId);
+      let job = await api.startContradictionJob(caseId);
+      while (job.status === "queued" || job.status === "running") {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        job = await api.getContradictionJob(caseId, job.job_id);
+      }
+      if (job.status === "failed" || !job.result) {
+        throw new Error(job.error || "Contradiction scan failed");
+      }
+      const result = job.result;
       setScanNotice(
         `Found ${result.contradictions_found} flag(s) from ${result.pairs_evaluated} candidate pairs in ${result.scan_duration_ms} ms. ${result.notice}`,
       );
       setFlags(await api.listContradictions(caseId));
+      await loadIntegrity(caseId);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Contradiction scan failed");
+      setScanNotice(null);
+      setError(err instanceof ApiError || err instanceof Error ? err.message : "Contradiction scan failed");
     } finally {
       setScanning(false);
     }
@@ -288,19 +315,60 @@ function CaseDetailInner() {
               />
             </section>
 
-            <section className="mt-10">
-              <h2 className="text-lg font-semibold text-ink">Upcoming modules</h2>
-              <ul className="mt-6 grid gap-4 sm:grid-cols-1">
-                <li className="border border-dashed border-line bg-white/70 p-5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-ink">Evidence integrity</h3>
-                    <span className="text-xs text-muted">Phase 5</span>
-                  </div>
-                  <p className="mt-2 text-sm text-slate">
-                    SHA-256 chain-of-custody and tamper verification.
-                  </p>
-                </li>
-              </ul>
+            <section className="mt-10 space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-ink">Evidence integrity</h2>
+                <p className="mt-1 text-sm text-muted">
+                  SHA-256 chain of custody, tamper verification, transfers, and Section 65B certificates.
+                </p>
+              </div>
+              <EvidenceIntegrityPanel
+                summary={integritySummary}
+                chainStatus={chainStatus}
+                onVerify={async (docId) => {
+                  const res = await api.verifyEvidence(docId);
+                  if (caseId) await loadIntegrity(caseId);
+                  return res;
+                }}
+                onVerifyAll={async () => {
+                  if (!caseId) return;
+                  for (const doc of docs) {
+                    await api.verifyEvidence(doc.id);
+                  }
+                  await loadIntegrity(caseId);
+                }}
+                onLoadAuditTrail={(docId) => api.getAuditTrail(docId)}
+                onLoadCertificate={async (docId) => {
+                  const cert = await api.getEvidenceCertificate(docId);
+                  if (caseId) await loadIntegrity(caseId);
+                  return cert;
+                }}
+                onDownloadCertificatePdf={async (docId) => {
+                  const { blob, filename } = await api.downloadEvidenceCertificatePdf(docId);
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement("a");
+                  anchor.href = url;
+                  anchor.download = filename || `casecrypt-65b-${docId.slice(0, 8)}.pdf`;
+                  anchor.click();
+                  URL.revokeObjectURL(url);
+                  if (caseId) await loadIntegrity(caseId);
+                }}
+                onRecordTransfer={async (docId: string, payload: TransferPayload) => {
+                  await api.recordEvidenceTransfer(docId, payload);
+                  if (caseId) await loadIntegrity(caseId);
+                }}
+                onDownloadDocument={async (docId: string, originalName: string) => {
+                  if (!caseId) return;
+                  const { blob, filename } = await api.downloadDocument(caseId, docId);
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement("a");
+                  anchor.href = url;
+                  anchor.download = filename || originalName;
+                  anchor.click();
+                  URL.revokeObjectURL(url);
+                  await loadIntegrity(caseId);
+                }}
+              />
             </section>
           </>
         )}
@@ -310,11 +378,21 @@ function CaseDetailInner() {
         open={chatOpen}
         onClose={() => setChatOpen(false)}
         asking={asking}
+        onLoadHistory={caseId ? () => api.getCaseChatHistory(caseId) : undefined}
+        onClearHistory={
+          caseId
+            ? async () => {
+                await api.clearCaseChatHistory(caseId);
+              }
+            : undefined
+        }
         onAsk={async (question) => {
           if (!caseId) throw new Error("Missing case");
           setAsking(true);
           try {
-            return await api.caseChat(caseId, question);
+            const response = await api.caseChat(caseId, question);
+            await loadIntegrity(caseId);
+            return response;
           } finally {
             setAsking(false);
           }

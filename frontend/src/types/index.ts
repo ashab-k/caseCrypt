@@ -244,10 +244,148 @@ export interface CaseChatCitation {
 }
 
 export interface CaseChatResponse {
+  id?: string | null;
   case_id: string;
   question: string;
   answer: string;
   citations: CaseChatCitation[];
   generation_mode: "openai" | "extractive" | "unavailable";
   notice: string;
+  created_at?: string | null;
+}
+
+export interface CaseChatHistoryItem {
+  id: string;
+  case_id: string;
+  question: string;
+  answer: string;
+  citations: CaseChatCitation[];
+  generation_mode: "openai" | "extractive" | "unavailable";
+  notice: string;
+  created_at: string;
+}
+
+export interface ContradictionJob {
+  job_id: string;
+  case_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  created_at: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  result?: DetectContradictionsResponse | null;
+  error?: string | null;
+}
+
+export type CustodyAction =
+  | "UPLOAD"
+  | "ACCESS"
+  | "VERIFY"
+  | "TRANSFER"
+  | "EXPORT"
+  | "GENESIS";
+
+export type IntegrityStatus = "INTACT" | "TAMPERED" | "UNVERIFIED" | "MISSING";
+
+export interface CustodyEvent {
+  tx_id: string;
+  block_index: number;
+  doc_id: string;
+  case_id: string;
+  file_hash: string;
+  action: CustodyAction | string;
+  performed_by: string;
+  client_ip?: string | null;
+  timestamp: string;
+  details?: Record<string, unknown> | null;
+  tx_hash: string;
+}
+
+export interface AuditTrail {
+  doc_id: string;
+  total_events: number;
+  events: CustodyEvent[];
+  chain_valid: boolean;
+}
+
+export interface VerifyResult {
+  doc_id: string;
+  filename: string;
+  status: IntegrityStatus;
+  genesis_hash: string;
+  verified_hash: string;
+  last_verified_at: string;
+  chain_valid: boolean;
+  tamper_detected: boolean;
+  notice: string;
+}
+
+export interface DocumentIntegrity {
+  doc_id: string;
+  filename: string;
+  status: IntegrityStatus;
+  genesis_hash?: string | null;
+  last_action?: string | null;
+  last_event_at?: string | null;
+  event_count: number;
+}
+
+export interface CaseIntegritySummary {
+  case_id: string;
+  total_documents: number;
+  intact: number;
+  tampered: number;
+  unverified: number;
+  missing: number;
+  chain_valid: boolean;
+  documents: DocumentIntegrity[];
+  notice: string;
+}
+
+export interface ChainStatus {
+  valid: boolean;
+  block_count: number;
+  event_count: number;
+  genesis_hash?: string | null;
+  tip_hash?: string | null;
+  notice: string;
+}
+
+export interface EvidenceCertificate {
+  certificate_id: string;
+  generated_at: string;
+  act_reference: string;
+  case_id: string;
+  case_title: string;
+  document: {
+    doc_id: string;
+    original_name: string;
+    file_type: string;
+    file_size: number;
+    stored_filename: string;
+    sha256_at_upload_record: string;
+  };
+  cryptographic_proof: {
+    algorithm: string;
+    genesis_file_hash?: string | null;
+    upload_tx_id?: string | null;
+    upload_block_index?: number | null;
+    upload_timestamp?: string | null;
+    ledger_chain_valid: boolean;
+    ledger_tip_hash?: string | null;
+    ledger_block_count?: number | null;
+  };
+  chain_of_custody: CustodyEvent[];
+  system_certification: {
+    system: string;
+    statement: string;
+    generated_by: string;
+    limitations: string[];
+  };
+  notice: string;
+}
+
+export interface TransferPayload {
+  recipient: string;
+  reason: string;
+  notes?: string;
 }

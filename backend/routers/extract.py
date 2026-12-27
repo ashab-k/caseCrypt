@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -24,6 +24,7 @@ from models.extraction import (
     TimelineOut,
 )
 from models.orm import Case, Document, Extraction, User
+from services.blockchain_service import log_custody_event
 from services.nlp_service import extract_structured, run_spacy
 from services.ocr_service import extract_text, pages_to_raw_text
 from services.timeline_service import (
@@ -77,14 +78,23 @@ def _run_pipeline(file_path: Path, file_type: str) -> dict:
     }
 
 
+def _client_ip(request: Request) -> str | None:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else None
+
+
 @router.post("/{case_id}/extract", response_model=ExtractResponse)
 async def extract_case_documents(
     case_id: str,
+    request: Request,
     force: bool = Query(False, description="Re-run extraction on already processed docs"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     case = await _get_owned_case(db, case_id, current_user.id)
+    client_ip = _client_ip(request)
 
     result = await db.execute(
         select(Document)
@@ -126,6 +136,17 @@ async def extract_case_documents(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Extraction failed for '{doc.original_name}': {exc}",
             ) from exc
+
+        await asyncio.to_thread(
+            log_custody_event,
+            doc_id=doc.id,
+            case_id=case_id,
+            file_hash=doc.sha256,
+            action="ACCESS",
+            performed_by=current_user.email,
+            client_ip=client_ip,
+            details={"via": "extraction", "filename": doc.original_name, "force": force},
+        )
 
         structured = payload["structured"]
         if doc.extraction is not None:

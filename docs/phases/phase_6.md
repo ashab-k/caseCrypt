@@ -1,6 +1,6 @@
 # Phase 6 — Hardening, Coverage & Production Readiness
 
-> **Status**: ⏳ Pending (planning)
+> **Status**: 🔨 In Progress (6.3 async jobs & chat persistence, 6.4 custody completeness & Hyperledger bridge note, 6.5 basic observability implemented)
 > **Goal**: Improve reliability, legal coverage, and UX of Phases 1–5 without changing the product’s decision-support posture.
 > **Depends on**: Phases 1–5 complete
 > **Unlocks**: Stronger demos, fewer false positives, closer alignment with current Indian criminal law, and a clearer path to Phase II (Hyperledger)
@@ -75,11 +75,12 @@ Phases 1–5 deliver the full objective stack (extract → research → contradi
 ## Definition of Done (Phase 6)
 
 - [ ] Replacement criminal laws are either indexed or unambiguously refused with guidance
-- [ ] Contradiction scans can run asynchronously for large cases
+- [x] Contradiction scans can run asynchronously for large cases (`POST/GET /api/cases/{id}/contradictions/jobs`)
 - [ ] NLI model can be installed offline via a documented seed command
 - [ ] Similarity uses more than static benchmark JSON (or documents why not)
-- [ ] Case chat history persists per case
-- [ ] Custody ACCESS/EXPORT events cover the main document touchpoints
+- [x] Case chat history persists per case (`GET/POST/DELETE /api/cases/{id}/chat`)
+- [x] Custody ACCESS/EXPORT/TRANSFER events cover the main document touchpoints
+- [x] Hyperledger Fabric Phase II bridge design note added (`docs/design/hyperledger_bridge.md`)
 - [ ] Demo pack reproduces Phase 4–5 flows without handcrafted pastes
 
 ---

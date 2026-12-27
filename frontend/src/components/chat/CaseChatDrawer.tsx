@@ -1,24 +1,74 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-import type { CaseChatResponse } from "@/types";
+import { FormEvent, useEffect, useState } from "react";
+import type { CaseChatHistoryItem, CaseChatResponse } from "@/types";
 
-type Turn = { question: string; result: CaseChatResponse };
+type Turn = {
+  id?: string | null;
+  question: string;
+  result: CaseChatResponse;
+  created_at?: string | null;
+};
 
 export function CaseChatDrawer({
   open,
   onClose,
   asking,
   onAsk,
+  onLoadHistory,
+  onClearHistory,
 }: {
   open: boolean;
   onClose: () => void;
   asking: boolean;
   onAsk: (question: string) => Promise<CaseChatResponse>;
+  onLoadHistory?: () => Promise<CaseChatHistoryItem[]>;
+  onClearHistory?: () => Promise<void>;
 }) {
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  useEffect(() => {
+    if (!open || !onLoadHistory) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const items = await onLoadHistory();
+        if (!active) return;
+        setTurns(
+          items.map((item) => ({
+            id: item.id,
+            question: item.question,
+            created_at: item.created_at,
+            result: {
+              id: item.id,
+              case_id: item.case_id,
+              question: item.question,
+              answer: item.answer,
+              citations: item.citations,
+              generation_mode: item.generation_mode,
+              notice: item.notice,
+              created_at: item.created_at,
+            },
+          })),
+        );
+      } catch (err) {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to load chat history");
+      } finally {
+        if (active) setLoadingHistory(false);
+      }
+    };
+    void Promise.resolve().then(() => {
+      if (active) setLoadingHistory(true);
+      return load();
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, onLoadHistory]);
 
   if (!open) return null;
 
@@ -29,10 +79,31 @@ export function CaseChatDrawer({
     setError(null);
     try {
       const result = await onAsk(text);
-      setTurns((previous) => [{ question: text, result }, ...previous].slice(0, 8));
+      setTurns((previous) =>
+        [
+          {
+            id: result.id,
+            question: text,
+            result,
+            created_at: result.created_at,
+          },
+          ...previous,
+        ].slice(0, 50),
+      );
       setQuestion("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Case chat failed");
+    }
+  }
+
+  async function handleClear() {
+    if (!onClearHistory) return;
+    setError(null);
+    try {
+      await onClearHistory();
+      setTurns([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to clear chat history");
     }
   }
 
@@ -48,15 +119,28 @@ export function CaseChatDrawer({
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>
             <h2 className="text-lg font-semibold text-ink">Case Q&amp;A</h2>
-            <p className="text-xs text-muted">Answers cite this case&apos;s extracted text only.</p>
+            <p className="text-xs text-muted">
+              Answers cite this case&apos;s extracted text and persist per case.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-sm text-muted hover:text-accent"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-3">
+            {onClearHistory && turns.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClear}
+                className="text-xs text-muted hover:text-danger"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-sm text-muted hover:text-accent"
+            >
+              Close
+            </button>
+          </div>
         </div>
 
         <form onSubmit={submit} className="border-b border-line p-4">
@@ -82,14 +166,24 @@ export function CaseChatDrawer({
         </form>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          {turns.length === 0 && (
+          {loadingHistory && (
+            <p className="text-xs text-muted">Loading saved conversation…</p>
+          )}
+          {!loadingHistory && turns.length === 0 && (
             <p className="text-sm text-muted">
               Ask a question to retrieve citation-grounded excerpts from this case.
             </p>
           )}
           {turns.map((turn, index) => (
-            <article key={`${turn.question}-${index}`} className="border border-line p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">You asked</p>
+            <article key={turn.id || `${turn.question}-${index}`} className="border border-line p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">You asked</p>
+                {turn.created_at && (
+                  <span className="text-[10px] text-muted">
+                    {turn.created_at.replace("T", " ").slice(0, 16)}
+                  </span>
+                )}
+              </div>
               <p className="mt-1 text-sm text-ink">{turn.question}</p>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate">
                 {turn.result.answer}

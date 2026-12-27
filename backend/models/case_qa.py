@@ -1,4 +1,5 @@
-"""Pydantic schemas — Phase 4 case-grounded Q&A."""
+"""Pydantic schemas — Phase 4 case-grounded Q&A (persisted history in Phase 6)."""
+from datetime import datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -17,9 +18,22 @@ class CaseChatCitation(BaseModel):
 
 
 class CaseChatResponse(BaseModel):
+    id: Optional[str] = None
     case_id: str
     question: str
     answer: str
     citations: list[CaseChatCitation]
     generation_mode: Literal["openai", "extractive", "unavailable"]
     notice: str = ""
+    created_at: Optional[datetime] = None
+
+
+class CaseChatHistoryItem(BaseModel):
+    id: str
+    case_id: str
+    question: str
+    answer: str
+    citations: list[CaseChatCitation]
+    generation_mode: Literal["openai", "extractive", "unavailable"]
+    notice: str = ""
+    created_at: datetime

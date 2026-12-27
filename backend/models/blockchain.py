@@ -73,6 +73,12 @@ class ChainStatusOut(BaseModel):
     notice: str = ""
 
 
+class TransferRequest(BaseModel):
+    recipient: str = Field(..., min_length=2, max_length=200)
+    reason: str = Field(..., min_length=2, max_length=300)
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
 class CertificateOut(BaseModel):
     certificate_id: str
     generated_at: datetime

@@ -2,14 +2,24 @@
 CaseCrypt Backend — FastAPI entrypoint
 """
 from contextlib import asynccontextmanager
+import logging
+import time
+from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
 from database import close_db, connect_db
 from routers import auth, blockchain, case_qa, cases, contradictions, extract, rag, similarity, upload
 from services.blockchain_service import init_ledger
+
+logger = logging.getLogger("casecrypt.http")
+if not logger.handlers:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
 
 
 @asynccontextmanager
@@ -33,7 +43,28 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID", "X-Process-Time-Ms", "Content-Disposition"],
 )
+
+
+@app.middleware("http")
+async def request_observability(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or str(uuid4())
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+    if request.url.path != "/api/health":
+        logger.info(
+            "req_id=%s method=%s path=%s status=%s duration_ms=%.2f",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+    return response
 
 # Phase 1 routers
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])

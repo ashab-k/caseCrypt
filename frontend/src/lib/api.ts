@@ -1,10 +1,17 @@
 import type {
+  AuditTrail,
   Case,
+  CaseChatHistoryItem,
   CaseChatResponse,
+  CaseIntegritySummary,
+  ChainStatus,
   Contradiction,
+  ContradictionJob,
   ContradictionStatus,
   CorpusStatus,
+  CustodyEvent,
   DetectContradictionsResponse,
+  EvidenceCertificate,
   ResearchAct,
   ResearchAnswer,
   CaseCreatePayload,
@@ -16,7 +23,9 @@ import type {
   SimilarityResult,
   Timeline,
   TokenResponse,
+  TransferPayload,
   User,
+  VerifyResult,
 } from "@/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -106,6 +115,30 @@ async function request<T>(
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+async function requestBlob(path: string, options: RequestInit = {}): Promise<{ blob: Blob; filename: string | null }> {
+  const headers = new Headers(options.headers || {});
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      detail = body.detail || detail;
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(res.status, detail);
+  }
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  return {
+    blob: await res.blob(),
+    filename: match ? match[1] : null,
+  };
 }
 
 export const api = {
@@ -217,4 +250,46 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ question }),
     }),
+
+  getCaseChatHistory: (caseId: string) =>
+    request<CaseChatHistoryItem[]>(`/api/cases/${caseId}/chat`),
+
+  clearCaseChatHistory: (caseId: string) =>
+    request<{ status: string; case_id: string }>(`/api/cases/${caseId}/chat`, {
+      method: "DELETE",
+    }),
+
+  startContradictionJob: (caseId: string) =>
+    request<ContradictionJob>(`/api/cases/${caseId}/contradictions/jobs`, {
+      method: "POST",
+    }),
+
+  getContradictionJob: (caseId: string, jobId: string) =>
+    request<ContradictionJob>(`/api/cases/${caseId}/contradictions/jobs/${jobId}`),
+
+  getChainStatus: () => request<ChainStatus>("/api/blockchain/chain-status"),
+
+  getCaseIntegritySummary: (caseId: string) =>
+    request<CaseIntegritySummary>(`/api/cases/${caseId}/integrity-summary`),
+
+  verifyEvidence: (docId: string) =>
+    request<VerifyResult>(`/api/evidence/${docId}/verify`, { method: "POST" }),
+
+  getAuditTrail: (docId: string) =>
+    request<AuditTrail>(`/api/evidence/${docId}/audit-trail`),
+
+  getEvidenceCertificate: (docId: string) =>
+    request<EvidenceCertificate>(`/api/evidence/${docId}/certificate?format=json`),
+
+  downloadEvidenceCertificatePdf: (docId: string) =>
+    requestBlob(`/api/evidence/${docId}/certificate?format=pdf`),
+
+  recordEvidenceTransfer: (docId: string, payload: TransferPayload) =>
+    request<CustodyEvent>(`/api/evidence/${docId}/transfer`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  downloadDocument: (caseId: string, docId: string) =>
+    requestBlob(`/api/cases/${caseId}/documents/${docId}/download`),
 };

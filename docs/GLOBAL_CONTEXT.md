@@ -104,7 +104,8 @@ caseCrypt/
 | **2** | Document Intelligence (OCR + NLP + Timeline) | ✅ Complete |
 | **3** | Legal RAG Research Engine | ✅ Implemented; offline corpus verified |
 | **4** | Contradiction Detection & Case Similarity | ✅ Complete |
-| **5** | Blockchain Evidence Integrity | ⏳ Pending |
+| **5** | Blockchain Evidence Integrity | ✅ Complete |
+| **6** | Hardening, Coverage & Production Readiness | 🔨 In Progress (async jobs, chat persistence, custody coverage, PDF cert, observability, Hyperledger design note) |
 
 ---
 

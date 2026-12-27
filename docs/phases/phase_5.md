@@ -1,6 +1,6 @@
 # Phase 5 — Blockchain Evidence Integrity
 
-> **Status**: ⏳ Pending
+> **Status**: ✅ Complete
 > **Goal**: Guarantee tamper-evident chain of custody using SHA-256 cryptographic hashing on an append-only immutable ledger.
 > **Depends on**: Phase 1 (documents uploaded and stored in MongoDB)
 > **Unlocks**: Court-admissible electronic evidence compliance (Section 65B Indian Evidence Act) and full case audit readiness
@@ -245,14 +245,14 @@ The certificate output includes:
 
 ## Deliverable / Definition of Done
 
-- [ ] Every document upload automatically records a genesis `UPLOAD` transaction in `ledger.db`
-- [ ] Blocks are created and cryptographically chained via `prev_hash` and `block_hash`
-- [ ] On-demand `/verify` endpoint calculates fresh SHA-256 of file on disk and detects modifications
-- [ ] Modifying a single byte in a file on disk causes `/verify` to immediately return `TAMPERED`
-- [ ] Chain validation endpoint detects if any past block in `ledger.db` was altered
-- [ ] Audit trail endpoint returns complete historical log of all custody actions for any document
-- [ ] Frontend displays live integrity badges and opens printable Section 65B certificate
-- [ ] Case overview displays overall integrity summary (`All X documents intact`)
+- [x] Every document upload automatically records a genesis `UPLOAD` transaction in `ledger.db`
+- [x] Blocks are created and cryptographically chained via `prev_hash` and `block_hash`
+- [x] On-demand `/verify` endpoint calculates fresh SHA-256 of file on disk and detects modifications
+- [x] Modifying a single byte in a file on disk causes `/verify` to immediately return `TAMPERED`
+- [x] Chain validation endpoint detects if any past block in `ledger.db` was altered
+- [x] Audit trail endpoint returns complete historical log of all custody actions for any document
+- [x] Frontend displays live integrity badges, full SHA-256 hashes, transfer logging, and opens printable/PDF/JSON Section 65B certificate
+- [x] Case overview displays overall integrity summary (`All X documents intact`)
 
 ---
 
