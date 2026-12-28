@@ -1,0 +1,74 @@
+[
+  {
+    "id": "demo-murder-alibi",
+    "title": "Fatal assault with a disputed alibi (fictional demo)",
+    "case_type": "criminal",
+    "summary": "An FIR alleges a fatal assault. The accused says he was in another city at the time, and witnesses disagree about who was at the spot.",
+    "key_facts": [
+      "death after an assault",
+      "accused claims alibi",
+      "conflicting witness accounts"
+    ],
+    "provisions": [
+      "IPC 302",
+      "IPC 34"
+    ]
+  },
+  {
+    "id": "demo-cheque-bounce",
+    "title": "Dishonoured cheque for an unpaid invoice (fictional demo)",
+    "case_type": "criminal",
+    "summary": "A supplier complains that a cheque given against an invoice was returned for insufficient funds and was not paid after notice.",
+    "key_facts": [
+      "cheque returned unpaid",
+      "demand notice sent",
+      "outstanding invoice"
+    ],
+    "provisions": [
+      "NI Act 138"
+    ]
+  },
+  {
+    "id": "demo-service-contract",
+    "title": "Payment dispute under a service agreement (fictional demo)",
+    "case_type": "contract",
+    "summary": "A vendor claims unpaid fees under a written service agreement. The client says deliverables were late and relies on the termination and arbitration clauses.",
+    "key_facts": [
+      "written agreement",
+      "unpaid fees",
+      "delayed deliverables",
+      "arbitration clause"
+    ],
+    "provisions": []
+  },
+  {
+    "id": "demo-bribery-trap",
+    "title": "Alleged demand of a bribe by a public servant (fictional demo)",
+    "case_type": "criminal",
+    "summary": "A complainant says an official demanded money to process a file. An anti-corruption team recorded the demand and laid a trap.",
+    "key_facts": [
+      "demand of illegal gratification",
+      "trap proceedings",
+      "recovery of marked currency"
+    ],
+    "provisions": [
+      "PC Act 7"
+    ]
+  },
+  {
+    "id": "demo-premature-release",
+    "title": "Challenge to early release of life convicts (fictional demo)",
+    "case_type": "criminal",
+    "summary": "A survivor challenges an order releasing convicts serving life sentences, saying the wrong government decided it and relevant facts were left out.",
+    "key_facts": [
+      "remission of life sentence",
+      "which government is competent",
+      "writ petition under Article 32"
+    ],
+    "provisions": [
+      "IPC 302",
+      "IPC 376",
+      "CrPC 432"
+    ]
+  }
+]

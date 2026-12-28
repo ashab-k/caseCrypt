@@ -197,6 +197,8 @@ def _passages(text: str):
             paragraph = re.sub(r"\s+", " ", paragraph).strip()
             # Do not split after common name/caption abbreviations.
             protected = re.sub(r"\b(Mr|Mrs|Ms|Dr|Shri|Smt|v|vs)\.", r"\1<DOT>", paragraph)
+            # Nor inside amounts and legal references such as "Rs. 500" or "No. 12".
+            protected = re.sub(r"\b(Rs|No|Nos|Sec|Art)\.(?=\s*\d)", r"\1<DOT>", protected, flags=re.IGNORECASE)
             for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])|;\s+", protected):
                 sentence = sentence.replace("<DOT>", ".").strip()
                 if sentence:
