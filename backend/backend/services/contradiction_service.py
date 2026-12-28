@@ -55,6 +55,9 @@ class Statement:
     speaker: str | None = None
 
 
+_FORM_OPTIONS = re.compile(r"\bor\s*\(|(?:\s/\s.*){2}|\s/\s*Refused\b|Refused Investigation", re.I)
+
+
 def _sentence_units(raw_text: str, claims: list[str], document_id: str, document_name: str) -> list[Statement]:
     units: list[Statement] = []
     speaker = speaker_of(raw_text)
@@ -63,6 +66,9 @@ def _sentence_units(raw_text: str, claims: list[str], document_id: str, document
         cleaned = sentence.strip()
         # All-capital lines are headings and disclaimers, not factual statements.
         if len(cleaned) < MIN_SENTENCE_LEN or cleaned.isupper():
+            continue
+        # Printed forms list every option ("Registered ... / Refused ... or (या)"); that asserts nothing.
+        if _FORM_OPTIONS.search(cleaned):
             continue
         key = cleaned.casefold()
         if key in seen:

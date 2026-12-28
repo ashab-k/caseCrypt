@@ -37,5 +37,15 @@ class ContradictionExampleTests(unittest.TestCase):
                 self.assertFalse(_heuristic_conflict(a, b)[0])
 
 
+class FormTemplateTests(unittest.TestCase):
+    def test_printed_form_options_are_not_statements(self):
+        from services.contradiction_service import _sentence_units
+        text = ('(1) Registered the case and took up the investigation: or (\u092f\u093e) something.\n\n'
+                'Action taken: registered the case / Refused Investigation / transferred to another station.\n\n'
+                'I saw the accused near the shop that evening.')
+        units = _sentence_units(text, [], 'd', 'a.pdf')
+        self.assertEqual([u.text for u in units], ['I saw the accused near the shop that evening.'])
+
+
 if __name__ == "__main__":
     unittest.main()

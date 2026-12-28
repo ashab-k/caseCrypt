@@ -4,11 +4,14 @@ NLP extraction — spaCy EntityRuler + GPT-4o (with heuristic fallback)
 from __future__ import annotations
 
 import json
+import logging
 import re
 from functools import lru_cache
 from typing import Any
 
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 LEGAL_PATTERNS = [
     {
@@ -95,9 +98,9 @@ def extract_structured(text: str, spacy_entities: list[dict[str, str]] | None = 
             result["extraction_method"] = "openai"
             result["spacy_entities"] = spacy_entities
             return result
-        except Exception:
-            # Fall through to heuristic if API fails
-            pass
+        except Exception as exc:
+            # Fall through to the heuristic, but leave a trace of why.
+            logger.warning("OpenAI extraction failed (%s); using heuristic extraction", type(exc).__name__)
 
     result = _extract_heuristic(text, spacy_entities)
     result["extraction_method"] = "heuristic"
@@ -108,7 +111,7 @@ def extract_structured(text: str, spacy_entities: list[dict[str, str]] | None = 
 def _extract_with_openai(text: str) -> dict[str, Any]:
     from openai import OpenAI
 
-    client = OpenAI(api_key=settings.openai_api_key)
+    client = OpenAI(api_key=settings.openai_api_key, timeout=40, max_retries=1)
     clipped = text[:24_000]
     system = (
         "You are a legal document analyst for Indian law. "

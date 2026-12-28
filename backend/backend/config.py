@@ -1,4 +1,6 @@
 import json
+import os
+import secrets
 from pathlib import Path
 
 from pydantic import model_validator
@@ -7,6 +9,19 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).parent
 
 _DEFAULT_CORS = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+def _generated_secret(path: Path) -> str:
+    """Read the private key stored at path, creating a random one the first time."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        pass
+    else:
+        with os.fdopen(handle, "w") as out:
+            out.write(secrets.token_hex(32))
+    return path.read_text().strip()
 
 
 class Settings(BaseSettings):
@@ -47,6 +62,16 @@ class Settings(BaseSettings):
     # CORS as a plain string so pydantic-settings does not JSON-decode the env var.
     # Accepts comma-separated origins or a JSON array string.
     cors_origins: str = _DEFAULT_CORS
+
+    @model_validator(mode="after")
+    def _reject_placeholder_secrets(self):
+        # The example value from .env.example is not a real key.
+        if self.openai_api_key.strip().startswith("sk-your"):
+            self.openai_api_key = ""
+        # The "changeme" default is public on GitHub, so anyone could forge a login with it.
+        if not self.jwt_secret.strip() or self.jwt_secret.startswith("changeme"):
+            self.jwt_secret = _generated_secret(Path(self.sqlite_path).parent / "jwt_key.db")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:
