@@ -160,10 +160,14 @@ _ACT_RE = re.compile(
     r"Indian Evidence Act|Evidence Act|Information Technology Act|IT Act|"
     r"Hindu Marriage Act|Hindu Adoptions and Maintenance Act|"
     r"Protection of Women from Domestic Violence Act|Domestic Violence Act|"
-    r"Constitution of India|IPC|CrPC|HMA|HAMA)\b", re.IGNORECASE,
+    r"Bharatiya Nyaya Sanhita|Bharatiya Nagarik Suraksha Sanhita|Bharatiya Sakshya Adhiniyam|"
+    r"Constitution of India|IPC|CrPC|BNSS|BNS|BSA|HMA|HAMA)\b", re.IGNORECASE,
 )
 _ACT_NAMES = {
     "indian penal code": "IPC", "ipc": "IPC",
+    "bharatiya nyaya sanhita": "BNS", "bns": "BNS",
+    "bharatiya nagarik suraksha sanhita": "BNSS", "bnss": "BNSS",
+    "bharatiya sakshya adhiniyam": "BSA", "bsa": "BSA",
     "code of criminal procedure": "CrPC", "criminal procedure code": "CrPC", "crpc": "CrPC",
     "indian evidence act": "Evidence Act", "evidence act": "Evidence Act",
     "information technology act": "IT Act", "it act": "IT Act",
